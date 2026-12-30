@@ -1,0 +1,24 @@
+<svg viewBox="0 0 640 640" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#e9af92"/><stop offset=".72" stop-color="#fcdfac"/></linearGradient>
+<linearGradient id="water" x2="0.25" y2="1"><stop stop-color="#f7cf99"/><stop offset="1" stop-color="#77a6a0"/></linearGradient>
+<filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".54" numOctaves="3" stitchTiles="stitch"/></filter>
+<path id="bird" d="M0 0Q8-2 14 6Q17-3 25-6" stroke="#344b42" stroke-width="2" fill="none" stroke-linecap="round"/>
+<g id="leaf" fill="#193f39"><path d="M0 0Q-57-11-52-72Q-4-62 0 0M0 0Q-21-73 38-103Q55-48 0 0"/></g>
+</defs>
+<rect width="640" height="640" fill="url(#sky)"/>
+<circle cx="365" cy="237" r="109" fill="#fff2c4"/>
+<g fill="none" stroke="#fff6d8" opacity=".62"><circle cx="365" cy="237" r="126"/><circle cx="365" cy="237" r="147"/></g>
+<use href="#bird" x="134" y="166"/><use href="#bird" x="178" y="142"/><use href="#bird" x="190" y="190"/>
+<path d="M0 292Q130 202 268 303T640 258V640H0" fill="#d88b70"/>
+<path d="M0 379Q232 385 408 295T640 263V640H0" fill="#b87763"/>
+<path d="M0 268Q85 259 203 343T640 369V640H0" fill="#849583"/>
+<path d="M0 363H640V640H0Z" fill="url(#water)"/>
+<path d="M0 295Q64 275 120 331T332 391Q130 412 0 394M640 281Q557 340 492 343L399 375L640 387Z" fill="#49776f"/>
+<path d="M640 330Q552 410 454 404T250 483Q450 439 640 504Z" fill="#36665e"/>
+<g stroke="#fff5c7" fill="none" stroke-linecap="round" stroke-width="4" opacity=".85"><path d="M349 377h41m-67 8h52m-66 10h76m-40 11h25m-111 12h84m-151 13h89m-17 15h24m-180 20h100m-53 20h77m-150 26h63"/></g>
+<path d="M0 388Q143 404 295 534T640 525V640H0" fill="#29574f"/>
+<path d="M0 585Q316 618 490 514T640 464V640H0" fill="#173e36"/>
+<g transform="translate(530 559) rotate(21)"><path d="M0 50Q-4-108 0-230" stroke="#193f39" stroke-width="5" fill="none"/><use href="#leaf" y="-45"/><use href="#leaf" y="-112"/><use href="#leaf" y="-170"/></g>
+<g transform="translate(95 665) rotate(-17)"><use href="#leaf" y="-20"/><use href="#leaf" y="-80"/><use href="#leaf" y="-144"/></g>
+<rect width="640" height="640" filter="url(#paper)" opacity=".13"/></svg>
