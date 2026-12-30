@@ -145,3 +145,23 @@ dialog a{color:var(--accent)}
 }
 @media(max-width:730px){.panel:has(#messages){padding-block:12px}.panel:has(#messages) .modes{margin-bottom:14px}.session+small{max-height:6em;overflow:auto}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* Keep a complete still scene beneath the animated layers as a fallback. */
+#skybox{position:absolute;inset:0 0 auto;height:var(--height);pointer-events:none;visibility:hidden}
+#skybox.ready{visibility:visible}
+#sky{display:block;width:100%;height:100%}
+#skybox::after{content:"";position:absolute;inset:0;background:url(shore-wide.webp) center/100% 100% no-repeat;filter:brightness(calc(1 - var(--shade,0)))}
+header,main,footer{position:relative}
+.sun-controls{display:flex;position:absolute;z-index:2;left:5%;bottom:calc(var(--overlap) + 12px);pointer-events:auto;background:#17183180;border:1px solid #ffffff42;border-radius:24px;color:white}
+.sun-controls button{width:44px;height:42px;padding:0}
+.sun-controls button:hover{background:#ffffff25}
+.sun-controls button:focus-visible{outline-color:white}
+#sun-toggle[data-running=true] .play-sky,#sun-toggle[data-running=false] .pause-sky{display:none}
+.hero{padding-top:max(3px,calc(var(--height)*.212 - 90px))}
+.hero p{margin-top:7px}
+@media(max-width:730px){
+ #skybox::after{background-image:url(shore-phone.webp)}
+ .hero{padding-top:calc(var(--height)*.219 - 74px)}
+ .sun-controls{left:4.5%;bottom:calc(var(--overlap) + 8px)}
+ .sun-controls button{height:38px;width:41px}
+}
