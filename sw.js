@@ -1,6 +1,6 @@
 // GitHub replaces this label on each release so all files update together.
 const prefix='exhale-static-';
-const version=prefix+'54317973c6880a1bc582abc7cfeecdafe397c7f3';
+const version=prefix+'54ceb3274a9db77944200323fcb6aaf3e50b4684';
 const root=self.registration.scope;
 const files=['index.html','style.css','app.js','sky.js','config.js','supabase.js',
   'shore-phone.webp','shore-wide.webp','cove.webp','dusk.webp','mark.svg',
