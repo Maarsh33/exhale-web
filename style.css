@@ -165,3 +165,41 @@ header,main,footer{position:relative}
  .sun-controls{left:4.5%;bottom:calc(var(--overlap) + 8px)}
  .sun-controls button{height:38px;width:41px}
 }
+
+/* Keep interface contrast independent of a brief sky preview. */
+:root{--tile:#fff;--raised:#efedf7;--focus:#6151ad}
+:root[data-theme=night]{
+ color-scheme:dark;--paper:#15172b;--ink:#f5f3ff;--muted:#c4c5e1;--line:#3d4061;
+ --tile:#22253e;--raised:#30334e;--tint:#37315b;--focus:#c8bcff;
+ --shadow:0 9px 30px #0706202b;
+}
+[data-theme=night] :is(.green,[data-act=listener]){--tint:#163f43;--focus:#84e4d4}
+[data-theme=night] :is(.roleCard,.panel,dialog,.bubble:not(.mine),.outline,.modes .selected,.play){background:var(--tile)}
+[data-theme=night] :is(.textLink,.outline,.modes .selected,.roleCard>svg,.medal,.play,dialog a:not(.primary)){color:var(--focus)}
+[data-theme=night] :is(.modes,dialog .close){background:var(--raised)}
+[data-theme=night] .pause{background:linear-gradient(105deg,#352f58,#272e4e)}
+[data-theme=night] .pause:hover{box-shadow:inset 0 0 0 2px #605b91}
+[data-theme=night] :is(.danger,#status){color:#ffacbe}
+[data-theme=night] .breath{color:#282442;box-shadow:0 0 0 12px #494372,0 0 0 24px #343155}
+[data-theme=night] #android{color:#242442}
+[data-theme=night] #android:hover{background:#e9e5fa}
+[data-theme=night] input::placeholder,[data-theme=night] textarea::placeholder{color:#aaaecf}
+#sun-replay{width:auto;gap:5px;padding:0 12px 0 5px;font-size:12px}
+#sun-replay svg{width:16px}
+.sun-controls{background:#131432a6}
+.arrive{animation:message-in .24s ease-out both}
+@keyframes message-in{from{opacity:.1;transform:translateY(7px) scale(.98)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ .panel,.welcome .choices,dialog[open]{animation:message-in .26s ease-out both}
+ body,.roleCard,.panel,.pause{transition:background-color .35s,color .35s,transform .18s,box-shadow .18s}
+ .modes .selected{animation:message-in .16s ease-out}
+}
+body{padding-bottom:env(safe-area-inset-bottom)}
+header{margin-top:env(safe-area-inset-top)}
+@media(display-mode:standalone){
+ body{overscroll-behavior-y:none}
+ .hero{height:calc(var(--height) - var(--overlap) - 90px - env(safe-area-inset-top))}
+}
+@media(max-width:730px) and (display-mode:standalone){
+ .hero{height:calc(var(--height) - var(--overlap) - 74px - env(safe-area-inset-top));padding-top:3px}
+}

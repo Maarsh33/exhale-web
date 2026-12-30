@@ -97,7 +97,12 @@ function render(){
     <div class="row">${btn('block','Block & leave','danger')}${btn('report','Report & leave','danger')}</div>
     ${demo?'<small>Switch roles above to see your message from the other side. Replies are never automatic.</small>':''}`);
    }
-   const list=el('messages');list.innerHTML=c.messages.map(m=>'<div class="bubble '+(m.mine?'mine':'')+'">'+esc(m.body)+'</div>').join('')||'<p>Your session has started. Say hello when you’re ready.</p>';
+   const list=el('messages');
+   const previous=list.querySelectorAll('.bubble').length;
+   const last=list.lastElementChild?.textContent;
+   const reveal=previous && (c.messages.length>previous||c.messages.at(-1)?.body!==last)||!previous&&c.messages.length===1;
+   list.innerHTML=c.messages.map(m=>'<div class="bubble '+(m.mine?'mine':'')+'">'+esc(m.body)+'</div>').join('')||'<p>Your session has started. Say hello when you’re ready.</p>';
+   if(reveal)list.lastElementChild?.classList.add('arrive');
    list.scrollTop=list.scrollHeight;
  }else if(p){
    body(`<div class="waiting">${flower}<h2>Waiting for a listener</h2><p>${esc(p.note)}</p>Expires in ${clock(p.expires)}
@@ -126,15 +131,14 @@ function reset(){
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
  const action=b.dataset.act;
+ if(['practice','listen','seeker','listener','accept'].includes(action)&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)window.navigator?.vibrate?.(8);
  if(action==='close')return modal.close();
  if(action==='android'){
-   if(!installed){
-     dialog('<h2>Exhale for Android</h2><p id="checking">Checking the Android download…</p>');
-     await apkCheck;
-     if(!modal.open||!el('checking'))return;
-   }
-   return dialog('<h2>Exhale for Android</h2><p>Both roles in one app. Start a request or review it as a listener.</p>'+
-   (installed?'<a class="btn primary" download="Exhale.apk" href="'+installed+'">Download Android APK ↓</a><p>Practice is available. Live matching is closed. <a href="./Exhale.apk.sha256">Verify SHA-256</a></p>':'<p>The download could not be verified. Check your connection and reload, or try both roles in your browser.</p>'+btn('close','Continue on the web','outline')));
+   dialog('<h2>Get Exhale</h2><h3>iPhone &amp; iPad</h3><p>Open this page in Safari. Tap Share, then Add to Home Screen. Leave Open as Web App on if shown, then tap Add.</p><h3>Android</h3><div id="apk-link"><p>Checking download…</p></div><small>Free practice only. Live matching is closed.</small>');
+   const slot=el('apk-link');
+   if(!installed)await apkCheck;
+   if(modal.open&&slot===el('apk-link'))slot.innerHTML=installed?'<a class="btn primary" download="Exhale.apk" href="./Exhale.apk">Download Android APK ↓</a><p><a href="./Exhale.apk.sha256">Verify SHA-256</a></p>':'<p>Download unavailable. Try again online or use the web app.</p>';
+   return;
  }
  if(action==='how')return dialog('<h2>How it works</h2><h3>1. Choose a role</h3><p>Share a fictional request, or try listening with a sample request. No one else sees your practice conversation.</p><h3>2. Accept the request</h3><p>Switch to Listener and select Accept request. A conversation only starts when the listener agrees.</p><h3>3. Practice chatting</h3><p>Switch roles to write both sides of the conversation. You can end the 30-minute session at any time.</p>'+btn('close','Got it','primary'));
  if(action==='safety')return dialog('<h2>Privacy & safety</h2><p>Practice messages stay in this tab until you exit or reload. Use fictional details. Practice reports are not sent.</p><p>In the pilot, eligible listeners see your request. Only an accepted pair can chat. Keep names and contact details private. Blocking ends the chat and prevents future matching. Reporting also blocks the other account.</p><p>Exhale does not contact emergency services. If you are in immediate danger, contact local emergency services.</p>');
@@ -184,3 +188,8 @@ if(db)db.auth.onAuthStateChange((event,session)=>{
 apkCheck=fetch('./Exhale.apk',{method:'HEAD',cache:'no-cache',signal:typeof globalThis.AbortSignal?.timeout==='function'?AbortSignal.timeout(8000):undefined}).then(r=>{
  if(r.ok && Number(r.headers.get('content-length'))>1000000)installed='./Exhale.apk';
 }).catch(()=>{});
+
+if(window.navigator?.serviceWorker && window.isSecureContext){
+  window.navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+    .catch(()=>console.warn('Offline practice is unavailable.'));
+}
