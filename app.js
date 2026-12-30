@@ -8,7 +8,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const btn=(id,label,style='',attrs='')=>'<button type="button" data-act="'+id+'" class="'+style+'" '+attrs+'>'+label+'</button>';
 const clock=date=>'<span class="clock" data-time="'+esc(date)+'"></span>';
 let demo=false, account=null, mode='seeker',state={},practice={},revision=0,busy=false,version='',breathing;
-let installed=null;
+let installed=null,apkCheck;
 const topicOptions=['Work or study','Family','Friendships','Feeling alone','Something else'];
 function home(){
   el('notice').innerHTML='';
@@ -48,6 +48,7 @@ async function update(op='state',p={}){
  if(busy)return;
  const stamp=++revision;
  if(op!=='state')busy=true;
+ if(op==='send'&&el('message'))el('message').readOnly=true;
  try{
   let data;
   if(demo)data=local(op,p);
@@ -61,11 +62,12 @@ async function update(op='state',p={}){
   if(state.chat)mode=state.chat.role;
   if(state.pending&&!demo)mode='seeker';
   render();
+  if(op==='state'&&el('status').textContent.startsWith('Unable to sync'))status();
   if(op!=='state')status(demo&&op==='report'?'Practice complete. No report was sent.':'');
   if(op==='send'&&el('message')){el('message').value='';el('message').focus();}
  }catch{
   if(stamp===revision)status(op==='accept'?'This request is no longer available. Refresh the list.':'Unable to sync. Check your connection and try again.');
- }finally{if(stamp===revision)busy=false;}
+ }finally{if(stamp===revision){busy=false;if(el('message'))el('message').readOnly=false;}}
 }
 function render(){
  const {chat:c,pending:p,queue=[],locked,remaining}=state;
@@ -97,7 +99,7 @@ function render(){
    body(`<h2>What’s on your mind?</h2><p>${demo?'Use fictional details. You can switch to Listener to accept the request yourself.':'Eligible listeners see this short request. Do not include identifying details.'}</p>
    <form id="request"><label for="topic">Topic</label><select id="topic" name="topic">${topicOptions.map(t=>'<option>'+t+'</option>').join('')}</select>
    <label for="note">A little context</label><textarea id="note" name="note" placeholder="For example, I had a tough day at work." required maxlength="300"></textarea>
-   <div class="row"><button class="primary" ${remaining===0?'disabled':''}>Send request</button><small>${demo?'Practice · No real matching':remaining+' of 5 requests left this month'}</small></div></form>`);
+   <div class="row"><button class="primary" ${remaining===0?'disabled':''}>Send request</button><small>${demo?'Practice · No real matching':remaining+' of 5 sessions left this month'}</small></div></form>`);
  }
  tick();
 }
@@ -115,8 +117,13 @@ document.addEventListener('click',async e=>{
  const action=b.dataset.act;
  if(action==='close')return modal.close();
  if(action==='android'){
+   if(!installed){
+     dialog('<h2>Exhale for Android</h2><p id="checking">Checking the Android download…</p>');
+     await apkCheck;
+     if(!modal.open||!el('checking'))return;
+   }
    return dialog('<h2>Exhale for Android</h2><p>Both roles in one app. Start a request or review it as a listener.</p>'+
-   (installed?'<a class="btn primary" download="Exhale.apk" href="'+installed+'">Download Android APK ↓</a><p>Practice is available. Live matching is closed. <a href="./Exhale.apk.sha256">Verify SHA-256</a></p>':'<p>The Android build is not available yet. You can try both roles here in your browser.</p>'+btn('close','Continue on the web','outline')));
+   (installed?'<a class="btn primary" download="Exhale.apk" href="'+installed+'">Download Android APK ↓</a><p>Practice is available. Live matching is closed. <a href="./Exhale.apk.sha256">Verify SHA-256</a></p>':'<p>The download could not be verified. Check your connection and reload, or try both roles in your browser.</p>'+btn('close','Continue on the web','outline')));
  }
  if(action==='safety')return dialog('<h2>Privacy & safety</h2><p>Practice messages stay in this tab until you exit or reload. Use fictional details. Practice reports are not sent.</p><p>In the pilot, eligible listeners see your request. Only an accepted pair can chat. Keep names and contact details private. Blocking ends the chat and prevents future matching. Reporting also blocks the other account.</p><p>Exhale does not contact emergency services. If you are in immediate danger, contact local emergency services.</p>');
  if(action==='breathe'){
@@ -124,7 +131,7 @@ document.addEventListener('click',async e=>{
    let t=0;breathing=setInterval(()=>{t++;if(t>=60){clearInterval(breathing);el('phase').className='';el('phase').textContent='Take your time.';}else el('phase').textContent=t%10<4?'Breathe in':'Breathe out';},1000);return;
  }
  if(action==='signin'&&db)return dialog('<h2>Pilot sign in</h2><form id="login"><p>For invited members only. Both groups are currently closed. Sign in again after a reload.</p><label for="email">Invited email address</label><input type="email" id="email" name="email" autocomplete="email" required><label for="password">Password</label><input id="password" type="password" name="password" autocomplete="current-password" required><div class="actions"><button class="primary">Sign in</button></div></form>');
- if(action==='exit'){if(!demo&&db)await db.auth.signOut({scope:'local'});reset();return;}
+ if(action==='exit'){const signOut=!demo&&db;reset();if(signOut)await db.auth.signOut({scope:'local'});return;}
  if(action==='home'){if(!demo&&!account)home();window.scrollTo(0,0);return;}
  if(busy)return;
  if(action==='practice'||action==='listen'){
@@ -161,6 +168,6 @@ if(db)db.auth.onAuthStateChange((event,session)=>{
  if(session?.user){if(session.user.id!==account)reset();account=session.user.id;setTimeout(()=>update(),0);}
  else if(event==='SIGNED_OUT')reset();
 });
-fetch('./Exhale.apk',{method:'HEAD',cache:'no-cache'}).then(r=>{
+apkCheck=fetch('./Exhale.apk',{method:'HEAD',cache:'no-cache',signal:typeof globalThis.AbortSignal?.timeout==='function'?AbortSignal.timeout(8000):undefined}).then(r=>{
  if(r.ok && Number(r.headers.get('content-length'))>1000000)installed='./Exhale.apk';
 }).catch(()=>{});
