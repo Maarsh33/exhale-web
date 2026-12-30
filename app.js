@@ -6,22 +6,33 @@ const db=/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)&&publishableKey.startsW
 const app=el('app'), modal=el('modal');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const btn=(id,label,style='',attrs='')=>'<button type="button" data-act="'+id+'" class="'+style+'" '+attrs+'>'+label+'</button>';
-const clock=date=>'<span class="clock" data-time="'+esc(date)+'"></span>';
+const clock=date=>'<span class="clock">'+icon("time",16)+'<span data-time="'+esc(date)+'"></span></span>';
 let demo=false, account=null, mode='seeker',state={},practice={},revision=0,busy=false,version='',breathing;
 let installed=null,apkCheck;
 const topicOptions=['Work or study','Family','Friendships','Feeling alone','Something else'];
+const icons={
+  talk:'M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-5 4V7a3 3 0 0 1 2-3Z M8.5 10.8h.1m3.4 0h.1m3.4 0h.1',
+  listen:'M3 16v-4a9 9 0 1 1 18 0v4M3 14a2 2 0 0 1 2-2h3v8H5a2 2 0 0 1-2-2ZM21 14a2 2 0 0 0-2-2h-3v8h3a2 2 0 0 0 2-2Z',
+  arrow:'M4 12h16m-7-7 7 7-7 7',shield:'M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5l-8-3ZM9 12l2 2 4-5',
+  play:'M9 6v12l10-6Z', up:'M12 20V4m-7 7 7-7 7 7',
+  time:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0ZM12 6v6l4 2'
+};
+const icon=(name,size=22)=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="${size}" height="${size}" fill="${name==='play'?'currentColor':'none'}" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
+const flower='<span class="flower" aria-hidden="true">'+'<i></i>'.repeat(8)+'</span>';
+const breatheTile=()=>btn('breathe',flower+'<span><b>Take a breath</b><small>1 min &nbsp;·&nbsp; Guided breathing</small></span><span class="play">'+icon('play')+'</span>','pause');
 function home(){
-  el('notice').innerHTML='';
-  app.innerHTML=`<div class="hero"><div><div class="tag">One-to-one peer support</div>
-  <h1>A little space<br>to be <em>heard.</em></h1>
-  <p class="lead">Some days you need to talk. Other days you can listen. Find a quiet moment for both, in one place.</p>
-  <div class="actions">${btn('practice','Try a conversation <span>↗</span>','primary')}${btn('listen','Try being a listener','outline')}</div>
-  <div class="caption">Practice mode · No signup · Fictional details only · Live matching closed pending safeguarding approval</div>
-  ${db?btn('signin','Pilot member sign in →'):'<p class="caption">Live matching is closed while the pilot is under review.</p>'}</div>
-  <div class="art"><img src="hills.svg" alt="Sunset over a winding river, framed by green hills"></div></div>
-  <div class="features"><article><strong>01 / REACH OUT</strong><h3>Share a few words</h3><p>Choose a topic and briefly describe what’s on your mind. Leave out names and contact details.</p></article>
-  <article><strong>02 / CHOOSE TO LISTEN</strong><h3>Wait for a yes</h3><p>Listeners review open requests. A conversation starts only when someone chooses to accept.</p></article>
-  <article><strong>03 / TALK</strong><h3>30 minutes together</h3><p>Chat one-to-one. You can leave, block or report at any time during your session.</p></article></div>`;
+ el('notice').innerHTML='';
+ const choice=(listen)=>btn(listen?'listen':'practice',`<span class="medal">${icon(listen?'listen':'talk',29)}</span>
+ <span class="choiceText"><strong>${listen?'I want to listen':'I want to talk'}</strong>
+ <span>${listen?'Review a sample request.':'Share what’s on your mind.'}</span></span>${icon('arrow',24)}`,'roleCard '+(listen?'green':''));
+ app.innerHTML=`<div class="welcome">
+ <div class="hero"><h1>A moment <em>for you.</em></h1><p>Practice a conversation at your own pace.</p></div>
+ <div class="choices">${choice(false)}${choice(true)}</div>
+ ${breatheTile()}
+ <div class="practiceInfo"><strong>${icon('shield',17)} Practice only &nbsp;·&nbsp; Use fictional details</strong>
+ <small>Live matching is closed for safety review.</small>
+ ${db?btn('signin','Pilot member sign in','textLink'):''}</div>
+ </div>`;
 }
 function dialog(html){
  clearInterval(breathing);el('inside').innerHTML=html;if(!modal.open)modal.showModal();
@@ -73,33 +84,33 @@ function render(){
  const {chat:c,pending:p,queue=[],locked,remaining}=state;
  const v=JSON.stringify([mode,demo,state]);if(v===version)return;
  version=v;
- el('notice').innerHTML='<div class="toolbar"><span>'+(demo?'Practice only · Play both roles. No real listener or moderator.':'Free pilot · Peer support')+'</span>'+btn('exit',demo?'Exit practice':'Sign out')+'</div>';
- const modes='<div class="modes">'+btn('seeker','Help seeker',mode==='seeker'?'selected':'')+btn('listener','Listener',mode==='listener'?'selected':'')+'</div>';
+ el('notice').innerHTML='<div class="toolbar"><span>'+(demo?'Practice only · No real listener or moderator':'Free pilot · Peer support')+'</span>'+btn('exit',demo?'Exit practice':'Sign out')+'</div>';
+ const modes='<div class="modes">'+btn('seeker',icon('talk',18)+'Help seeker',mode==='seeker'?'selected':'','aria-pressed="'+(mode==='seeker')+'"')+btn('listener',icon('listen',18)+'Listener',mode==='listener'?'selected':'','aria-pressed="'+(mode==='listener')+'"')+'</div>';
  const body=html=>{app.innerHTML='<section class="panel">'+(locked||(!demo&&(p||c))?'':modes)+html+'</section>';};
  if(locked)return body('<h2>Access pending</h2><p>Matching requires separate safeguarding approval for your group and an individual access review.</p>');
  if(c){
    if(!el('messages')||el('messages').dataset.role!==mode||el('messages').dataset.session!==c.id){
-    body(`<div class="row"><h3>${mode==='listener'?'Help seeker':'Your listener'}</h3>${clock(c.expires)}${btn('end','End session','outline')}</div>
+    body(`<div class="row session"><h3>${mode==='listener'?'Help seeker':'Your listener'}</h3>${clock(c.expires)}${btn('end','End session','outline')}</div>
     <small>${esc(c.topic)} · ${esc(c.note)}</small>
     <div id="messages" data-session="${esc(c.id)}" data-role="${mode}" role="log"></div>
-    <form class="compose" id="send"><input aria-label="Message" id="message" name="body" placeholder="Write a message…" required maxlength="1000" autocomplete="off"><button class="primary">Send</button></form>
+    <form class="compose" id="send"><input aria-label="Message" id="message" name="body" placeholder="Write a message…" required maxlength="1000" autocomplete="off"><button class="primary" aria-label="Send">${icon('up')}</button></form>
     <div class="row">${btn('block','Block & leave','danger')}${btn('report','Report & leave','danger')}</div>
     ${demo?'<small>Switch roles above to see your message from the other side. Replies are never automatic.</small>':''}`);
    }
    const list=el('messages');list.innerHTML=c.messages.map(m=>'<div class="bubble '+(m.mine?'mine':'')+'">'+esc(m.body)+'</div>').join('')||'<p>Your session has started. Say hello when you’re ready.</p>';
    list.scrollTop=list.scrollHeight;
  }else if(p){
-   body(`<div class="waiting"><div class="tag">Request pending</div><h2>Waiting for a listener</h2><p>${esc(p.note)}</p>Expires in ${clock(p.expires)}
-   <p>${demo?'Switch to Listener above, then select Accept to start the practice session.':'A listener must accept before the chat starts.'}</p>${btn('cancel','Cancel request','outline')}</div>`);
+   body(`<div class="waiting">${flower}<h2>Waiting for a listener</h2><p>${esc(p.note)}</p>Expires in ${clock(p.expires)}
+   <p>${demo?'Switch to Listener above, then select Accept to start the practice session.':'A listener must accept before the chat starts.'}</p>${btn('cancel','Cancel request','outline')}</div>${breatheTile()}`);
  }else if(mode==='listener'){
    body('<h2>Open requests</h2>'+(state.canListen?'<p>Accept only if you can give someone 30 minutes of your attention.</p>'+
-   (queue.map(q=>`<article class="card"><div class="row"><strong>${esc(q.topic)}</strong>${clock(q.expires)}</div><p>${esc(q.note)}</p>${btn('accept','Accept request','primary','data-id="'+esc(q.id)+'"')}</article>`).join('')||
+   (queue.map(q=>`<article class="card"><div class="row"><strong>${esc(q.topic)}</strong>${clock(q.expires)}</div><p>${esc(q.note)}</p>${btn('accept','Accept request'+icon('arrow',19),'primary green','data-id="'+esc(q.id)+'"')}</article>`).join('')||
    '<p>'+(demo?'Create a request in Help seeker mode first.':'No open requests. This list refreshes automatically.')+'</p>')+btn('refresh','Refresh requests','outline'):'<p>You need separate listener approval to view requests.</p>'));
  }else{
-   body(`<h2>What’s on your mind?</h2><p>${demo?'Use fictional details. You can switch to Listener to accept the request yourself.':'Eligible listeners see this short request. Do not include identifying details.'}</p>
-   <form id="request"><label for="topic">Topic</label><select id="topic" name="topic">${topicOptions.map(t=>'<option>'+t+'</option>').join('')}</select>
-   <label for="note">A little context</label><textarea id="note" name="note" placeholder="For example, I had a tough day at work." required maxlength="300"></textarea>
-   <div class="row"><button class="primary" ${remaining===0?'disabled':''}>Send request</button><small>${demo?'Practice · No real matching':remaining+' of 5 sessions left this month'}</small></div></form>`);
+   body(`<h2>What’s on your mind?</h2><p>${demo?'Switch to Listener after sending to accept your own practice request.':'Eligible listeners see this short request. Do not include identifying details.'}</p>
+   <form id="request"><fieldset><legend>Choose a topic</legend>${topicOptions.map((t,i)=>' <label><input type="radio" name="topic" value="'+esc(t)+'" '+(i?'':'checked')+'><span>'+esc(t)+'</span></label>').join('')}</fieldset>
+   <label for="note">A little context <span id="length">0/300</span></label><textarea id="note" name="note" placeholder="For example, I had a tough day at work." required maxlength="300"></textarea>
+   <div class="row"><button class="primary" ${remaining===0?'disabled':''}>Send request ${icon('arrow',19)}</button><small>${demo?'Use fictional details only':remaining+' of 5 sessions left this month'}</small></div></form>`);
  }
  tick();
 }
@@ -125,6 +136,7 @@ document.addEventListener('click',async e=>{
    return dialog('<h2>Exhale for Android</h2><p>Both roles in one app. Start a request or review it as a listener.</p>'+
    (installed?'<a class="btn primary" download="Exhale.apk" href="'+installed+'">Download Android APK ↓</a><p>Practice is available. Live matching is closed. <a href="./Exhale.apk.sha256">Verify SHA-256</a></p>':'<p>The download could not be verified. Check your connection and reload, or try both roles in your browser.</p>'+btn('close','Continue on the web','outline')));
  }
+ if(action==='how')return dialog('<h2>How it works</h2><h3>1. Choose a role</h3><p>Share a fictional request, or try listening with a sample request. No one else sees your practice conversation.</p><h3>2. Accept the request</h3><p>Switch to Listener and select Accept request. A conversation only starts when the listener agrees.</p><h3>3. Practice chatting</h3><p>Switch roles to write both sides of the conversation. You can end the 30-minute session at any time.</p>'+btn('close','Got it','primary'));
  if(action==='safety')return dialog('<h2>Privacy & safety</h2><p>Practice messages stay in this tab until you exit or reload. Use fictional details. Practice reports are not sent.</p><p>In the pilot, eligible listeners see your request. Only an accepted pair can chat. Keep names and contact details private. Blocking ends the chat and prevents future matching. Reporting also blocks the other account.</p><p>Exhale does not contact emergency services. If you are in immediate danger, contact local emergency services.</p>');
  if(action==='breathe'){
    dialog('<h2>One quiet minute</h2><div class="breath" id="phase">Breathe in</div><p>Follow the circle at a comfortable pace. Stop whenever you like.</p>');
@@ -143,9 +155,10 @@ document.addEventListener('click',async e=>{
  if(action==='refresh')return update();
  if(action==='accept')return update('accept',{id:b.dataset.id});
  if(action==='cancel')return update('cancel',{id:state.pending.id});
- if(action==='report')return dialog('<h2>Report & leave</h2><p>This ends the chat and blocks future matching.</p><form id="report" data-session="'+esc(state.chat.id)+'"><label for="reason">What happened?</label><textarea id="reason" name="reason" required maxlength="500"></textarea><button class="primary">Submit & leave</button></form>');
+ if(action==='report')return dialog('<h2>Report & leave</h2><p>'+(demo?'Practice only. No report will be sent.':'This ends the chat and blocks future matching.')+'</p><form id="report" data-session="'+esc(state.chat.id)+'"><label for="reason">What happened?</label><textarea id="reason" name="reason" required maxlength="500"></textarea><button class="primary">Submit & leave</button></form>');
  if(['end','block'].includes(action))return update(action,{id:state.chat.id});
 });
+document.addEventListener('input',e=>{if(e.target.id==='note')el('length').textContent=e.target.value.length+'/300';});
 document.addEventListener('submit',async e=>{
  e.preventDefault();
  const p=Object.fromEntries(new FormData(e.target)),op=e.target.id;
