@@ -14,20 +14,22 @@ function privacy(){
     <p>Reports end the session and block future matches. Assigned reviewers can see the reason you submit. Reports do not trigger an emergency response. No response team is currently assigned.</p>
     <h3>Remove my Exhale data</h3>
     <p>Sign in again with your password. Within ten minutes open Account and request deletion. Access stops immediately. A reviewer must complete removal. Open reports can delay it. This leaves the shared sign-in account, backups and copies held by other people untouched.</p>
-    <p>Closing a session does not delete its records. Retention periods and a public contact are pending. Use fictional data in practice.</p>
-    ${account?btn('account','Open account','primary'):demo?btn('exit','Exit practice','outline'):db?btn('signin','Pilot member sign in','primary'):''}`);
+    <p>While deletion is pending or after removal, Account offers a separate request to review sign-in removal. Optional feedback stays with the session. Closing a session does not delete its records. Retention periods and a public contact are pending. Use fictional data in practice.</p>
+    ${account?btn('account','Open account','primary'):demo?btn('exit','Exit practice','outline'):db?btn('signin','Sign in','primary'):''}`);
 }
 function accountView(a){
  const request=a.application==='pending'?'<p>Listener application awaiting review.</p>':
    a.listener?'<p>Listener access granted for your current membership.</p>':
    !a.eligible?'<p>Eligibility review pending or access paused.</p>':
    a.application&&!a.retry?'<p>Access was declined or withdrawn. You can reapply seven days after the decision.</p>':
-   '<p>Listeners agree to respect boundaries, keep conversations in Exhale and report safety concerns. Staff review training and eligibility separately.</p>'+btn('pledge','I agree · Apply to listen','outline');
+   '<p>Listeners agree to respect boundaries, keep conversations in Exhale and report safety concerns. Listen without diagnosing or directing. Decline requests for contact details. If a boundary is crossed, use Report & leave. Staff review training and eligibility separately.</p>'+btn('pledge','I agree · Apply to listen','outline');
  dialog('<h2>Account</h2>'+ (a.reviewer?btn('desk','Open review desk','primary'):'')+
    (a.removal?'<p>Your deletion request is queued. Access is paused until a reviewer completes removal.</p>':
    a.member?'<h3>'+esc(a.cohort==='teen'?'Teen':'Adult')+' membership</h3>'+request+
    '<h3>Privacy</h3>'+btn('privacy','Privacy &amp; deletion','outline')+btn('removeConfirm','Request deletion','danger'):
-   '<p>No Exhale membership is linked to this sign-in.</p>'));
+   '<p>No Exhale membership is linked to this sign-in.</p>')+
+   (a.removal||!a.member?'<p>Shared sign-in is separate. Within ten minutes of password sign-in, ask the operator to review identity removal. This does not delete access to other services.</p>'+btn('identity','Request sign-in removal review','outline'):''));
+
 }
 function deskView(d){
  const action=(op,id,label,style='outline')=>btn('decision',label,style,'data-op="'+op+'" data-id="'+esc(id)+'"');
@@ -72,13 +74,22 @@ const decisionText={
  suspend:'Suspend the reported member, end active sessions and close this case?',
  erase:'Permanently erase this requested Exhale membership, associated sessions, messages and closed reports? Check any preservation requirements first. Shared sign-in remains.'
 };
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
  const {act,op,id}=b.dataset;
  if(act==='privacy')return privacy();
  if(act==='jump')return el(id)?.focus();
  if(!account||demo)return;
  if(act==='account'||act==='desk')return care(act);
+ if(act==='identity'){
+   b.disabled=true;
+   try{
+     const {data,error}=await db.rpc('exhale_identity_review',{op:'request',payload:{confirm:'REVIEW'}});
+     if(error||!data?.queued)throw Error();
+     b.textContent='Review requested. Sign-in has not been deleted.';
+   }catch{b.disabled=false;b.textContent='Review unconfirmed. Sign in again and retry.';}
+   return;
+ }
  if(act==='pledge')return care('apply',{pledge:true});
  if(act==='removeConfirm')return dialog(`<h2>Request deletion?</h2><p>This pauses Exhale access now and ends open sessions. Removal needs staff review and can be delayed by open reports. Shared sign-in and backups remain. Sign in again if more than ten minutes have passed.</p>${btn('removeNow','Confirm deletion request','danger')}${btn('account','Cancel','outline')}`);
  if(act==='removeNow')return care('remove',{confirm:'DELETE'});

@@ -31,10 +31,11 @@ function home(){
  ${breatheTile()}
  <div class="practiceInfo"><strong>${icon('shield',17)} Practice only &nbsp;·&nbsp; Use fictional details</strong>
  <small>Live matching is closed for safety review.</small>
- ${db?btn('signin','Pilot member sign in','textLink'):''}</div>
+ ${db?btn('join','Create account','textLink')+btn('signin','Sign in','textLink'):''}</div>
  </div>`;
 }
 function dialog(html){
+ if(typeof stopSound==="function")stopSound();
  clearInterval(breathing);el('inside').innerHTML=html;if(!modal.open)modal.showModal();
 }
 modal.onclose=()=>{clearInterval(breathing);if(!modal.open)forgetCare();};
@@ -69,15 +70,18 @@ async function update(op='state',p={}){
     data=result.data;
   }
   if(revision!==stamp)return;
+  const before=state;
   state=data;
   if(state.chat)mode=state.chat.role;
   if(state.pending&&!demo)mode='seeker';
   render();
   if(op==='state'&&el('status').textContent.startsWith('Unable to sync'))status();
   if(op!=='state')status(demo&&op==='report'?'Practice complete. No report was sent.':'');
+  if(typeof afterSync==='function')afterSync(before,op);
   if(op==='send'&&el('message')){el('message').value='';el('message').focus();}
  }catch{
-  if(stamp===revision)status(op==='accept'?'This request is no longer available. Refresh the list.':'Unable to sync. Check your connection and try again.');
+  if(stamp===revision && op==='send')status('Delivery uncertain. Reconnecting… Check the chat before tapping Send again.');
+  else if(stamp===revision)status(op==='accept'?'This request is no longer available. Refresh the list.':'Unable to sync. Retrying automatically.');
  }finally{if(stamp===revision){busy=false;if(el('message'))el('message').readOnly=false;}}
 }
 function render(){
@@ -106,7 +110,7 @@ function render(){
    list.scrollTop=list.scrollHeight;
  }else if(p){
    body(`<div class="waiting">${flower}<h2>Waiting for ${p.mentor?'a screened adult':'a listener'}</h2><p>${esc(p.note)}</p>Expires in ${clock(p.expires)}
-   <p>${demo?'Switch to Listener above, then select Accept to start the practice session.':'A listener must accept before the chat starts.'}</p>${btn('cancel','Cancel request','outline')}</div>${breatheTile()}`);
+   <p>${demo?'Switch to Listener above, then select Accept to start the practice session.':'No one has accepted yet. We’ll keep checking until the timer runs out.'}</p>${btn('cancel','Cancel request','outline')}</div>${breatheTile()}`);
  }else if(mode==='listener'){
    body('<h2>Open requests</h2>'+(state.canListen?'<p>Accept only if you can give someone 30 minutes of your attention.</p>'+
    (queue.map(q=>`<article class="card"><div class="row"><strong>${q.mentor?'Teen request · ':''}${esc(q.topic)}</strong>${clock(q.expires)}</div><p>${esc(q.note)}</p>${btn('accept','Accept request'+icon('arrow',19),'primary green','data-id="'+esc(q.id)+'"')}</article>`).join('')||
@@ -127,6 +131,7 @@ function tick(){
 }
 function reset(){
  if(modal.open)modal.close();forgetCare();
+ if(typeof clearSpace==='function')clearSpace();
  revision++;busy=false;demo=false;account=null;practice={};state={};version='';mode='seeker';status();home();
 }
 document.addEventListener('click',async e=>{
@@ -141,13 +146,9 @@ document.addEventListener('click',async e=>{
    if(modal.open&&slot===el('apk-link'))slot.innerHTML=installed?'<a class="btn primary" download="Exhale.apk" href="./Exhale.apk">Download Android APK ↓</a><p><a href="./Exhale.apk.sha256">Verify SHA-256</a></p>':'<p>Download unavailable. Try again online or use the web app.</p>';
    return;
  }
- if(action==='how')return dialog('<h2>How it works</h2><h3>1. Choose a role</h3><p>Share a fictional request, or try listening with a sample request. No one else sees your practice conversation.</p><h3>2. Accept the request</h3><p>Switch to Listener and select Accept request. A conversation only starts when the listener agrees.</p><h3>3. Practice chatting</h3><p>Switch roles to write both sides of the conversation. You can end the 30-minute session at any time.</p>'+btn('close','Got it','primary'));
+ if(action==='how')return guide(0);
  if(action==='safety')return dialog('<h2>Privacy & safety</h2><p>Practice messages stay in this tab until you exit or reload. Use fictional details. Practice reports are not sent.</p><p>In the pilot, eligible listeners see your request. Only an accepted pair can chat. Keep names and contact details private. Blocking ends the chat and prevents future matching. Reporting also blocks the other account.</p><p>Exhale does not contact emergency services. If you are in immediate danger, contact local emergency services.</p>');
- if(action==='breathe'){
-   dialog('<h2>One quiet minute</h2><div class="breath" id="phase">Breathe in</div><p>Follow the circle at a comfortable pace. Stop whenever you like.</p>');
-   let t=0;breathing=setInterval(()=>{t++;if(t>=60){clearInterval(breathing);el('phase').className='';el('phase').textContent='Take your time.';}else el('phase').textContent=t%10<4?'Breathe in':'Breathe out';},1000);return;
- }
- if(action==='signin'&&db)return dialog('<h2>Pilot sign in</h2><form id="login"><p>For invited members only. Both groups are currently closed. Sign in again after a reload.</p><label for="email">Invited email address</label><input type="email" id="email" name="email" autocomplete="email" required><label for="password">Password</label><input id="password" type="password" name="password" autocomplete="current-password" required><div class="actions"><button class="primary">Sign in</button></div></form>');
+ if(action==='breathe')return quietMinute(false);
  if(action==='exit'){modal.close();const signOut=!demo&&db;reset();if(signOut)await db.auth.signOut({scope:'local'});return;}
  if(action==='home'){if(!demo&&!account)home();window.scrollTo(0,0);return;}
  if(busy)return;
@@ -166,17 +167,10 @@ document.addEventListener('click',async e=>{
 document.addEventListener('input',e=>{if(e.target.id==='note')el('length').textContent=e.target.value.length+'/300';});
 document.addEventListener('submit',async e=>{
  e.preventDefault();
+ if(e.target.id==="memberForm")return submitMember(e.target);
  const p=Object.fromEntries(new FormData(e.target)),op=e.target.id;
  if(Object.values(p).some(x=>!x.trim()))return;
  if(op==='request'){p.mentor=p.audience==='mentor';delete p.audience;}
- if(op==='login'){
-   try{
-     const {error}=await db.auth.signInWithPassword({email:p.email.trim(),password:p.password});
-     if(error)throw error;
-     modal.close();
-   }catch{dialog('<p>Sign-in failed. Check your invitation details and connection.</p>');}
-   return;
- }
  if(op==='send'||op==='report'){if(!state.chat||op==='report'&&state.chat.id!==e.target.dataset.session){modal.close();return;} p.id=state.chat.id;}
  modal.close();await update(op,p);
 });
