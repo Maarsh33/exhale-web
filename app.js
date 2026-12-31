@@ -37,7 +37,7 @@ function home(){
 function dialog(html){
  clearInterval(breathing);el('inside').innerHTML=html;if(!modal.open)modal.showModal();
 }
-modal.onclose=()=>clearInterval(breathing);
+modal.onclose=()=>{clearInterval(breathing);if(!modal.open)forgetCare();};
 function status(text=''){el('status').textContent=text;}
 function local(op,p){
   const d=practice, now=Date.now();
@@ -84,14 +84,14 @@ function render(){
  const {chat:c,pending:p,queue=[],locked,remaining}=state;
  const v=JSON.stringify([mode,demo,state]);if(v===version)return;
  version=v;
- el('notice').innerHTML='<div class="toolbar"><span>'+(demo?'Practice only · No real listener or moderator':'Free pilot · Peer support')+'</span>'+btn('exit',demo?'Exit practice':'Sign out')+'</div>';
+ el('notice').innerHTML='<div class="toolbar"><span>'+(demo?'Practice only · No real listener or moderator':'Free pilot · Peer support')+'</span>'+(!demo?btn('account','Account'):'')+btn('exit',demo?'Exit practice':'Sign out')+'</div>';
  const modes='<div class="modes">'+btn('seeker',icon('talk',18)+'Help seeker',mode==='seeker'?'selected':'','aria-pressed="'+(mode==='seeker')+'"')+btn('listener',icon('listen',18)+'Listener',mode==='listener'?'selected':'','aria-pressed="'+(mode==='listener')+'"')+'</div>';
  const body=html=>{app.innerHTML='<section class="panel">'+(locked||(!demo&&(p||c))?'':modes)+html+'</section>';};
- if(locked)return body('<h2>Access pending</h2><p>Matching requires separate safeguarding approval for your group and an individual access review.</p>');
+ if(locked)return body('<h2>Access pending</h2><p>Your group or membership is still under review. Open Account to check access or request deletion.</p>');
  if(c){
    if(!el('messages')||el('messages').dataset.role!==mode||el('messages').dataset.session!==c.id){
     body(`<div class="row session"><h3>${mode==='listener'?'Help seeker':'Your listener'}</h3>${clock(c.expires)}${btn('end','End session','outline')}</div>
-    <small>${esc(c.topic)} · ${esc(c.note)}</small>
+    <small>${c.mentor?'Teen and screened adult · ':''}${esc(c.topic)} · ${esc(c.note)}</small>
     <div id="messages" data-session="${esc(c.id)}" data-role="${mode}" role="log"></div>
     <form class="compose" id="send"><input aria-label="Message" id="message" name="body" placeholder="Write a message…" required maxlength="1000" autocomplete="off"><button class="primary" aria-label="Send">${icon('up')}</button></form>
     <div class="row">${btn('block','Block & leave','danger')}${btn('report','Report & leave','danger')}</div>
@@ -105,15 +105,15 @@ function render(){
    if(reveal)list.lastElementChild?.classList.add('arrive');
    list.scrollTop=list.scrollHeight;
  }else if(p){
-   body(`<div class="waiting">${flower}<h2>Waiting for a listener</h2><p>${esc(p.note)}</p>Expires in ${clock(p.expires)}
+   body(`<div class="waiting">${flower}<h2>Waiting for ${p.mentor?'a screened adult':'a listener'}</h2><p>${esc(p.note)}</p>Expires in ${clock(p.expires)}
    <p>${demo?'Switch to Listener above, then select Accept to start the practice session.':'A listener must accept before the chat starts.'}</p>${btn('cancel','Cancel request','outline')}</div>${breatheTile()}`);
  }else if(mode==='listener'){
    body('<h2>Open requests</h2>'+(state.canListen?'<p>Accept only if you can give someone 30 minutes of your attention.</p>'+
-   (queue.map(q=>`<article class="card"><div class="row"><strong>${esc(q.topic)}</strong>${clock(q.expires)}</div><p>${esc(q.note)}</p>${btn('accept','Accept request'+icon('arrow',19),'primary green','data-id="'+esc(q.id)+'"')}</article>`).join('')||
-   '<p>'+(demo?'Create a request in Help seeker mode first.':'No open requests. This list refreshes automatically.')+'</p>')+btn('refresh','Refresh requests','outline'):'<p>You need separate listener approval to view requests.</p>'));
+   (queue.map(q=>`<article class="card"><div class="row"><strong>${q.mentor?'Teen request · ':''}${esc(q.topic)}</strong>${clock(q.expires)}</div><p>${esc(q.note)}</p>${btn('accept','Accept request'+icon('arrow',19),'primary green','data-id="'+esc(q.id)+'"')}</article>`).join('')||
+   '<p>'+(demo?'Create a request in Help seeker mode first.':'No open requests. This list refreshes automatically.')+'</p>')+btn('refresh','Refresh requests','outline'):'<p>Apply to listen from Account. Your application needs approval before you see requests.</p>'));
  }else{
    body(`<h2>What’s on your mind?</h2><p>${demo?'Switch to Listener after sending to accept your own practice request.':'Eligible listeners see this short request. Do not include identifying details.'}</p>
-   <form id="request"><fieldset><legend>Choose a topic</legend>${topicOptions.map((t,i)=>' <label><input type="radio" name="topic" value="'+esc(t)+'" '+(i?'':'checked')+'><span>'+esc(t)+'</span></label>').join('')}</fieldset>
+   <form id="request">${demo?'<label class="tryMentor"><input type="checkbox" name="audience" value="mentor"> Practice a teen request to a screened adult</label>':''}${state.mentorOption?'<fieldset><legend>Who should see this request?</legend><label><input type="radio" name="audience" value="peer" checked><span>Teen peers</span></label><label><input type="radio" name="audience" value="mentor"><span>Screened adults</span></label></fieldset><small>Only your chosen group sees the note. Keep contact details private.</small>':''}<fieldset><legend>Choose a topic</legend>${topicOptions.map((t,i)=>' <label><input type="radio" name="topic" value="'+esc(t)+'" '+(i?'':'checked')+'><span>'+esc(t)+'</span></label>').join('')}</fieldset>
    <label for="note">A little context <span id="length">0/300</span></label><textarea id="note" name="note" placeholder="For example, I had a tough day at work." required maxlength="300"></textarea>
    <div class="row"><button class="primary" ${remaining===0?'disabled':''}>Send request ${icon('arrow',19)}</button><small>${demo?'Use fictional details only':remaining+' of 5 sessions left this month'}</small></div></form>`);
  }
@@ -126,6 +126,7 @@ function tick(){
  }
 }
 function reset(){
+ if(modal.open)modal.close();forgetCare();
  revision++;busy=false;demo=false;account=null;practice={};state={};version='';mode='seeker';status();home();
 }
 document.addEventListener('click',async e=>{
@@ -147,7 +148,7 @@ document.addEventListener('click',async e=>{
    let t=0;breathing=setInterval(()=>{t++;if(t>=60){clearInterval(breathing);el('phase').className='';el('phase').textContent='Take your time.';}else el('phase').textContent=t%10<4?'Breathe in':'Breathe out';},1000);return;
  }
  if(action==='signin'&&db)return dialog('<h2>Pilot sign in</h2><form id="login"><p>For invited members only. Both groups are currently closed. Sign in again after a reload.</p><label for="email">Invited email address</label><input type="email" id="email" name="email" autocomplete="email" required><label for="password">Password</label><input id="password" type="password" name="password" autocomplete="current-password" required><div class="actions"><button class="primary">Sign in</button></div></form>');
- if(action==='exit'){const signOut=!demo&&db;reset();if(signOut)await db.auth.signOut({scope:'local'});return;}
+ if(action==='exit'){modal.close();const signOut=!demo&&db;reset();if(signOut)await db.auth.signOut({scope:'local'});return;}
  if(action==='home'){if(!demo&&!account)home();window.scrollTo(0,0);return;}
  if(busy)return;
  if(action==='practice'||action==='listen'){
@@ -159,7 +160,7 @@ document.addEventListener('click',async e=>{
  if(action==='refresh')return update();
  if(action==='accept')return update('accept',{id:b.dataset.id});
  if(action==='cancel')return update('cancel',{id:state.pending.id});
- if(action==='report')return dialog('<h2>Report & leave</h2><p>'+(demo?'Practice only. No report will be sent.':'This ends the chat and blocks future matching.')+'</p><form id="report" data-session="'+esc(state.chat.id)+'"><label for="reason">What happened?</label><textarea id="reason" name="reason" required maxlength="500"></textarea><button class="primary">Submit & leave</button></form>');
+ if(action==='report')return dialog('<h2>Report & leave</h2><p>'+(demo?'Practice only. No report will be sent.':'This ends the chat and blocks future matches. Reports are not monitored in real time.')+'</p><form id="report" data-session="'+esc(state.chat.id)+'"><label for="reason">What happened?</label><textarea id="reason" name="reason" required maxlength="500"></textarea><button class="primary">Submit & leave</button></form>');
  if(['end','block'].includes(action))return update(action,{id:state.chat.id});
 });
 document.addEventListener('input',e=>{if(e.target.id==='note')el('length').textContent=e.target.value.length+'/300';});
@@ -167,6 +168,7 @@ document.addEventListener('submit',async e=>{
  e.preventDefault();
  const p=Object.fromEntries(new FormData(e.target)),op=e.target.id;
  if(Object.values(p).some(x=>!x.trim()))return;
+ if(op==='request'){p.mentor=p.audience==='mentor';delete p.audience;}
  if(op==='login'){
    try{
      const {error}=await db.auth.signInWithPassword({email:p.email.trim(),password:p.password});
