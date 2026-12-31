@@ -233,3 +233,6 @@ dialog.review{width:min(94vw,750px);max-height:88dvh}
  .breath.even{animation-name:equalCycle}
  @keyframes equalCycle{0%,100%{transform:scale(.73)}50%{transform:scale(1)}}
 }
+
+#earlier[hidden]{display:none}
+#messages{overflow-anchor:none}

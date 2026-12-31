@@ -54,12 +54,50 @@ function local(op,p){
   return {canListen:true,pending:mode==='seeker'?d.pending:null,queue:d.pending?[d.pending]:[],
    chat:d.chat?{...d.chat,role:mode,messages:d.chat.messages.map(m=>({...m,mine:m.role===mode}))}:null};
 }
+// Invalidation only. Re-read through the authenticated RPC, including on reconnect.
+let channel=null,subscribed=false,reading=false,dirty=false,checkTick=0;
+function disconnectChat(){
+ const old=channel;
+ channel=null;subscribed=reading=dirty=false;
+ if(old)db.removeChannel(old).catch(()=>{});
+}
+function wakeChat(){
+ if(!account||demo||document.hidden)return;
+ if(reading||busy){dirty=true;return;}
+ update();
+}
+function watchChat(){
+ if(!account||demo||channel||!db?.channel)return;
+ try{
+   const current=channel=db.channel('exhale-inbox');
+   current.on('postgres_changes',{event:'*',schema:'public',table:'exhale_chat_signals',filter:'recipient=eq.'+account},
+     ()=>{if(current===channel)wakeChat();}).subscribe(result=>{
+       if(current!==channel)return;
+       subscribed=result==='SUBSCRIBED';
+       if(subscribed)wakeChat();
+     });
+ }catch{disconnectChat();}
+}
+// Retain previously viewed pages only while the same session is active.
+// After a long disconnect with no overlapping cursor, start a fresh window.
+function combineMessages(previous,next,older){
+ if(!next||!previous||previous.id!==next.id||!next.messages[0]?.cursor)return;
+ if(older){
+   next.messages=next.messages.concat(previous.messages);
+ }else if(next.more){
+   const index=previous.messages.findIndex(m=>m.cursor===next.messages[0].cursor);
+   if(index<0)return;
+   next.messages=previous.messages.slice(0,index).concat(next.messages);
+   next.more=!!previous.more;
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeChat();});
 async function update(op='state',p={}){
  if(!demo&&!account)return;
- if(busy && op==='state')return;
- if(busy)return;
+ if(busy||reading&&op==='state'&&!p.before)return;
+ reading=true;
  const stamp=++revision;
- if(op!=='state')busy=true;
+ if(op!=='state'||p.before)busy=true;
  if(op==='send'&&el('message'))el('message').readOnly=true;
  try{
   let data;
@@ -71,10 +109,13 @@ async function update(op='state',p={}){
   }
   if(revision!==stamp)return;
   const before=state;
+  if(!demo)combineMessages(before.chat,data.chat,p.before);
   state=data;
   if(state.chat)mode=state.chat.role;
   if(state.pending&&!demo)mode='seeker';
   render();
+  if(state.realtime&&(state.chat||state.pending))watchChat();
+  else if(channel)disconnectChat();
   if(op==='state'&&el('status').textContent.startsWith('Unable to sync'))status();
   if(op!=='state')status(demo&&op==='report'?'Practice complete. No report was sent.':'');
   if(typeof afterSync==='function')afterSync(before,op);
@@ -82,7 +123,12 @@ async function update(op='state',p={}){
  }catch{
   if(stamp===revision && op==='send')status('Delivery uncertain. Reconnecting… Check the chat before tapping Send again.');
   else if(stamp===revision)status(op==='accept'?'This request is no longer available. Refresh the list.':'Unable to sync. Retrying automatically.');
- }finally{if(stamp===revision){busy=false;if(el('message'))el('message').readOnly=false;}}
+ }finally{if(stamp===revision){busy=reading=false;if(el('message'))el('message').readOnly=false;
+   if(dirty){dirty=false;queueMicrotask(wakeChat);}}}
+}
+function previousCursorMoved(list,messages){
+ const first=list.firstElementChild?.dataset.cursor;
+ return first&&messages[0]?.cursor!==first&&messages.some(m=>m.cursor===first);
 }
 function render(){
  const {chat:c,pending:p,queue=[],locked,remaining}=state;
@@ -96,18 +142,27 @@ function render(){
    if(!el('messages')||el('messages').dataset.role!==mode||el('messages').dataset.session!==c.id){
     body(`<div class="row session"><h3>${mode==='listener'?'Help seeker':'Your listener'}</h3>${clock(c.expires)}${btn('end','End session','outline')}</div>
     <small>${c.mentor?'Teen and screened adult · ':''}${esc(c.topic)} · ${esc(c.note)}</small>
+    <button type="button" data-act="earlier" id="earlier" hidden>Load earlier messages</button>
     <div id="messages" data-session="${esc(c.id)}" data-role="${mode}" role="log"></div>
     <form class="compose" id="send"><input aria-label="Message" id="message" name="body" placeholder="Write a message…" required maxlength="1000" autocomplete="off"><button class="primary" aria-label="Send">${icon('up')}</button></form>
     <div class="row">${btn('block','Block & leave','danger')}${btn('report','Report & leave','danger')}</div>
     ${demo?'<small>Switch roles above to see your message from the other side. Replies are never automatic.</small>':''}`);
    }
    const list=el('messages');
+   el('earlier').hidden=!c.more;
+   const oldTop=list.scrollTop, oldHeight=list.scrollHeight;
+   const prepended=previousCursorMoved(list,c.messages);
+   const atBottom=oldHeight-oldTop-list.clientHeight<40;
    const previous=list.querySelectorAll('.bubble').length;
    const last=list.lastElementChild?.textContent;
    const reveal=previous && (c.messages.length>previous||c.messages.at(-1)?.body!==last)||!previous&&c.messages.length===1;
-   list.innerHTML=c.messages.map(m=>'<div class="bubble '+(m.mine?'mine':'')+'">'+esc(m.body)+'</div>').join('')||'<p>Your session has started. Say hello when you’re ready.</p>';
-   if(reveal)list.lastElementChild?.classList.add('arrive');
-   list.scrollTop=list.scrollHeight;
+   const append=previous>0&&list.lastElementChild?.dataset.cursor&&
+     list.lastElementChild.dataset.cursor===c.messages[previous-1]?.cursor;
+   const bubbles=c.messages.slice(append?previous:0).map(m=>'<div data-cursor="'+esc(m.cursor)+'" class="bubble '+(m.mine?'mine':'')+'">'+esc(m.body)+'</div>').join('');
+   if(append){if(bubbles)list.insertAdjacentHTML('beforeend',bubbles);}
+   else list.innerHTML=bubbles||'<p>Your session has started. Say hello when you’re ready.</p>';
+   if(reveal&&!prepended)list.lastElementChild?.classList.add('arrive');
+   list.scrollTop=prepended&&previous?oldTop+list.scrollHeight-oldHeight:atBottom||!previous?list.scrollHeight:oldTop;
  }else if(p){
    body(`<div class="waiting">${flower}<h2>Waiting for ${p.mentor?'a screened adult':'a listener'}</h2><p>${esc(p.note)}</p>Expires in ${clock(p.expires)}
    <p>${demo?'Switch to Listener above, then select Accept to start the practice session.':'No one has accepted yet. We’ll keep checking until the timer runs out.'}</p>${btn('cancel','Cancel request','outline')}</div>${breatheTile()}`);
@@ -130,6 +185,7 @@ function tick(){
  }
 }
 function reset(){
+ disconnectChat();
  if(modal.open)modal.close();forgetCare();
  if(typeof clearSpace==='function')clearSpace();
  revision++;busy=false;demo=false;account=null;practice={};state={};version='';mode='seeker';status();home();
@@ -158,6 +214,7 @@ document.addEventListener('click',async e=>{
    return update();
  }
  if(['listener','seeker'].includes(action)){mode=action;return update();}
+ if(action==='earlier'&&state.chat?.more)return update('state',{id:state.chat.id,before:state.chat.messages[0].cursor});
  if(action==='refresh')return update();
  if(action==='accept')return update('accept',{id:b.dataset.id});
  if(action==='cancel')return update('cancel',{id:state.pending.id});
@@ -175,7 +232,10 @@ document.addEventListener('submit',async e=>{
  modal.close();await update(op,p);
 });
 setInterval(tick,1000);
-setInterval(()=>{if(!document.hidden&&(demo||account))update();},4000);
+setInterval(()=>{
+ if(document.hidden||(!demo&&!account))return;
+ if(++checkTick%4===0||(!demo&&state.chat&&!subscribed))update();
+},1000);
 home();
 if(db)db.auth.onAuthStateChange((event,session)=>{
  if(session?.user){if(session.user.id!==account)reset();account=session.user.id;setTimeout(()=>update(),0);}
